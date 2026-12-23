@@ -136,6 +136,20 @@ static int __cdecl my_sprintf(char *buf, const char *fmt, ...)
     else
         r = vsprintf(buf, fmt, ap);
     va_end(ap);
+    // a message line is cut to 79 bytes: do not leave the first half of a character at the end
+    if (!strcmp(fmt, "%-79.79s"))
+    {
+        BYTE *q = (BYTE *)buf;
+        while (*q)
+        {
+            if (*q < 0x80)
+                q++;
+            else if (q[1] >= 0xa1)
+                q += 2;
+            else
+                *q++ = ' ';
+        }
+    }
     return r;
 }
 
@@ -1690,7 +1704,7 @@ static void __cdecl my_draw_text(DWORD surf, int mode, int size, int r, int g, i
                 y += size + g_lineGap;
                 *(WORD *)VA(GF_LINE_H) = (WORD)(*(WORD *)VA(GF_LINE_H) + size + g_lineGap);
                 start = end;
-                while (start < n && (u[start].ch == ' ' || u[start].ch == '|'))
+                while (start < n && (u[start].ch == ' ' || u[start].ch == '|' || (!forced && u[start].ch == 0x3000))) // the full-width blank after a wrapped sentence is not an indent
                     start++;
                 lastBrk = -1;
                 i = start;
